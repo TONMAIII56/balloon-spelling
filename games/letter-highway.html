@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ไฮเวย์ตัวอักษร สะกดคำอังกฤษ 3 มิติ</title>
+<meta name="description" content="ตัวอักษรวิ่งมาตามถนน 3 เลน แตะเลนที่มีตัวอักษรถัดไปให้ทันจังหวะ เพื่อสะกดคำอังกฤษให้ครบ">
+<meta name="game:title" content="ไฮเวย์ตัวอักษร">
+<meta name="game:emoji" content="🛣️">
+<meta name="game:grade" content="ป.1">
+<meta name="game:subject" content="ภาษาอังกฤษ">
+<meta name="game:order" content="2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: 'Mali', sans-serif;
+    font-weight: 700;
+    color: #46356e;
+    line-height: 1.5;
+    background-color: #f3ecff;
+    background-image: radial-gradient(circle at 50% 50%, #ddcff6, #efe7fd 45vmin, #f3ecff 60vmin);
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  /* 3D & 2D FX Canvas */
+  #glCanvas, #fxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+  #glCanvas { z-index: 1; }
+  #fxCanvas { z-index: 15; pointer-events: none; }
+
+  /* HUD Layer */
+  .hud-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  /* Top Left: Help & Progress */
+  .top-left {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 30;
+    pointer-events: none;
+  }
+  #help {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #8fd3ff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 3px 0 #5fb0e5;
+    color: #ffffff;
+    font-size: 20px;
+    font-family: 'Mali', sans-serif;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    padding: 0;
+  }
+  #help:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #5fb0e5;
+  }
+  .pill {
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: #ffffffe6;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 10px rgba(70, 53, 110, 0.12);
+    white-space: nowrap;
+  }
+  #prog {
+    border: 3px solid #bdf0c0;
+    display: none;
+  }
+
+  /* Top Right: Score */
+  #score {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    border: 3px solid #ffd23f;
+    z-index: 30;
+    display: none;
+  }
+
+  /* Question Card */
+  #card {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 94vw;
+    background: #ffffffeb;
+    border: 3px solid #ffffff;
+    border-radius: 20px;
+    padding: 10px 16px;
+    box-shadow: 0 8px 24px rgba(70, 53, 110, 0.14);
+    text-align: center;
+    z-index: 25;
+    display: none;
+    pointer-events: none;
+  }
+  .card-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-width: 210px;
+    padding: 0 44px;
+  }
+  #emoji {
+    font-size: 52px;
+    line-height: 1.1;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.08));
+  }
+  #spk {
+    position: absolute;
+    right: -4px;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #8fd3ff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 3px 0 #5fb0e5;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    padding: 0;
+  }
+  #spk:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #5fb0e5;
+  }
+  #slots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 8px 0 4px 0;
+    flex-wrap: nowrap;
+  }
+  .slot-box {
+    width: clamp(34px, 11vw, 48px);
+    height: clamp(34px, 11vw, 48px);
+    border-radius: 22%;
+    background: #f0eaff;
+    border: 2px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(20px, 6vw, 28px);
+    font-weight: 700;
+    color: #46356e;
+    box-shadow: inset 0 2px 4px rgba(70, 53, 110, 0.08);
+    transition: transform 0.15s ease;
+    flex-shrink: 0;
+  }
+  .slot-box.next {
+    border: 4px solid #ff6fae;
+    background: #fff5fa;
+    transform: scale(1.06);
+  }
+  .slot-box.filled {
+    background: #bdf0c0;
+    border: 2px solid #ffffff;
+    color: #2c5e30;
+    animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.5); }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  #gloss {
+    font-size: 22px;
+    color: #46356e;
+    margin-top: 2px;
+  }
+
+  /* Combo Badge */
+  #combo {
+    position: fixed;
+    top: 250px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    font-size: 34px;
+    font-weight: 700;
+    color: #ffffff;
+    -webkit-text-stroke: 6px #ff6fae;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 4px 6px rgba(255, 111, 174, 0.35));
+    z-index: 24;
+    display: none;
+    pointer-events: none;
+    animation: comboPulse 0.45s ease-out;
+  }
+  @keyframes comboPulse {
+    0% { transform: translateX(-50%) scale(0.6); }
+    70% { transform: translateX(-50%) scale(1.18); }
+    100% { transform: translateX(-50%) scale(1); }
+  }
+
+  /* Floating Feedback Label above Strike-Bar */
+  #floatMsg {
+    position: fixed;
+    top: 60%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90vw;
+    font-size: 26px;
+    font-weight: 700;
+    color: #ffffff;
+    paint-order: stroke fill;
+    text-align: center;
+    z-index: 26;
+    display: none;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #floatMsg.good {
+    -webkit-text-stroke: 6px #ff6fae;
+  }
+  #floatMsg.miss {
+    -webkit-text-stroke: 6px #9db0ff;
+  }
+
+  /* Start Prompt */
+  #start {
+    position: fixed;
+    top: 38vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(88vw, 440px);
+    background: #fffffff0;
+    border: 5px solid #8f7ff0;
+    border-radius: 26px;
+    padding: 24px 20px;
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(70, 53, 110, 0.18);
+    z-index: 40;
+    display: none;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  #start .title-blink {
+    font-size: 38px;
+    color: #ff6fae;
+    line-height: 1.25;
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  #start .sub-hint {
+    font-size: 18px;
+    color: #6b6480;
+    margin-top: 8px;
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  /* End Overlay */
+  #end {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    pointer-events: auto;
+  }
+  .end-card {
+    background: #ffffff;
+    width: min(92vw, 460px);
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 26px;
+    border: 5px solid #ffd23f;
+    padding: 26px 22px;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(70, 53, 110, 0.22);
+  }
+  .end-title {
+    font-size: 32px;
+    color: #ff6fae;
+    margin: 0 0 8px 0;
+  }
+  .end-words {
+    font-size: 22px;
+    color: #46356e;
+    margin: 4px 0;
+  }
+  .end-stars {
+    font-size: 44px;
+    letter-spacing: 6px;
+    margin: 10px 0;
+  }
+  .end-score {
+    font-size: 26px;
+    color: #46356e;
+    margin: 6px 0 20px 0;
+  }
+  #replayBtn {
+    width: 100%;
+    height: 56px;
+    background: #ff6fae;
+    border: none;
+    border-bottom: 4px solid #d0558a;
+    border-radius: 999px;
+    color: #ffffff;
+    font-family: 'Mali', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  #replayBtn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+
+  /* How-to Modal (First Screen) */
+  #howto {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: #2b244073;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    overflow-y: auto;
+    padding: 16px;
+    pointer-events: auto;
+  }
+  .howto-card {
+    background: #ffffff;
+    margin: auto;
+    width: min(92vw, 28rem);
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 16px 40px rgba(43, 36, 64, 0.25);
+  }
+  .howto-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #2b2440;
+    text-align: center;
+    margin: 0 0 10px 0;
+  }
+  .howto-goal {
+    font-size: 16px;
+    color: #dd7f00;
+    text-align: center;
+    margin: 0 0 16px 0;
+    line-height: 1.45;
+  }
+  .howto-step {
+    background: #fff8ed;
+    border-radius: 16px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 15px;
+    color: #2b2440;
+    line-height: 1.45;
+  }
+  .howto-step span.ico {
+    font-size: 20px;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+  .howto-tip {
+    font-size: 14px;
+    color: #6b6480;
+    text-align: center;
+    margin: 12px 0 18px 0;
+    line-height: 1.45;
+  }
+  .howto-btn {
+    width: 100%;
+    height: 56px;
+    background: #ff9f1c;
+    border: none;
+    border-bottom: 4px solid #dd7f00;
+    border-radius: 999px;
+    color: #ffffff;
+    font-family: 'Mali', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .howto-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+  #btnGotIt {
+    display: none;
+  }
+
+  /* Soft Shake Container */
+  #shakeWrap {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  @media (max-height: 660px) {
+    #card { top: 58px; padding: 6px 12px; }
+    #emoji { font-size: 40px; }
+    #gloss { font-size: 18px; }
+    #combo { top: 206px; font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="shakeWrap">
+  <canvas id="glCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+</div>
+
+<!-- Top Left Controls -->
+<div class="top-left">
+  <button id="help" class="interactive" aria-label="วิธีเล่น">❔</button>
+  <div id="prog" class="pill">🔤 1/3</div>
+</div>
+
+<!-- Top Right Score -->
+<div id="score" class="pill">⭐ 0</div>
+
+<!-- Question Card -->
+<div id="card">
+  <div class="card-top-row">
+    <div id="emoji">🐱</div>
+    <button id="spk" class="interactive" aria-label="ฟังเสียง">🔊</button>
+  </div>
+  <div id="slots"></div>
+  <div id="gloss">แมว</div>
+</div>
+
+<!-- Combo & Floating Feedback -->
+<div id="combo">🔥 x2</div>
+<div id="floatMsg">เยี่ยมเลย!</div>
+
+<!-- Start Screen Card -->
+<div id="start" class="interactive">
+  <div class="title-blink">แตะเพื่อเริ่ม!</div>
+  <div class="sub-hint">(แตะเลน หรือกด 1 2 3)</div>
+</div>
+
+<!-- End Screen Overlay -->
+<div id="end">
+  <div class="end-card">
+    <div class="end-title">ถึงเส้นชัยแล้ว! 🏁</div>
+    <div class="end-words" id="endWords">สะกดได้ 3/3 คำ</div>
+    <div class="end-stars" id="endStars">⭐⭐⭐</div>
+    <div class="end-score" id="endScore">คะแนน 0</div>
+    <button id="replayBtn" class="interactive">เล่นอีกครั้ง 🔄</button>
+  </div>
+</div>
+
+<!-- How To Modal -->
+<div id="howto">
+  <div class="howto-card">
+    <div class="howto-title">วิธีเล่น</div>
+    <div class="howto-goal">🎯 แตะเลนรับ "ตัวอักษร" ที่ถูกตามจังหวะ ให้สะกดเป็นคำอังกฤษครบทุกคำ!</div>
+    <div class="howto-step">
+      <span class="ico">🔤</span>
+      <span>ดูภาพ + คำที่มีช่องว่าง เช่น C _ A _ T</span>
+    </div>
+    <div class="howto-step">
+      <span class="ico">🛣️</span>
+      <span>ตัวอักษรไหลลงมา 3 เลน แตะเลนที่มีตัวถัดไปที่ถูกตอนถึงเส้น</span>
+    </div>
+    <div class="howto-step">
+      <span class="ico">🔊</span>
+      <span>กดปุ่มลำโพงฟังเสียงคำซ้ำได้</span>
+    </div>
+    <div class="howto-tip">💡 พลาดตัวไหนไม่เป็นไร เดี๋ยวมันวนกลับมาใหม่ สะกดครบได้ดาว!</div>
+    <button id="btnStartHowto" class="howto-btn interactive">เริ่มเล่น! 🚀</button>
+    <button id="btnGotIt" class="howto-btn interactive">เข้าใจแล้ว! 👍</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // --- WORD BANK (3 Levels, Easy -> Hard) ---
+  const WORD_LEVELS = [
+    [
+      { word: 'CAT', tiles: ['C', 'A', 'T'], emoji: '🐱', gloss: 'แมว' },
+      { word: 'SUN', tiles: ['S', 'U', 'N'], emoji: '☀️', gloss: 'ดวงอาทิตย์' },
+      { word: 'DOG', tiles: ['D', 'O', 'G'], emoji: '🐶', gloss: 'สุนัข' },
+      { word: 'PIG', tiles: ['P', 'I', 'G'], emoji: '🐷', gloss: 'หมู' },
+      { word: 'BUS', tiles: ['B', 'U', 'S'], emoji: '🚌', gloss: 'รถบัส' }
+    ],
+    [
+      { word: 'FISH', tiles: ['F', 'I', 'SH'], emoji: '🐟', gloss: 'ปลา' },
+      { word: 'MILK', tiles: ['M', 'I', 'L', 'K'], emoji: '🥛', gloss: 'นม' },
+      { word: 'STAR', tiles: ['S', 'T', 'A', 'R'], emoji: '⭐', gloss: 'ดาว' },
+      { word: 'HAND', tiles: ['H', 'A', 'N', 'D'], emoji: '✋', gloss: 'มือ' },
+      { word: 'DUCK', tiles: ['D', 'U', 'C', 'K'], emoji: '🦆', gloss: 'เป็ด' },
+      { word: 'FROG', tiles: ['F', 'R', 'O', 'G'], emoji: '🐸', gloss: 'กบ' }
+    ],
+    [
+      { word: 'APPLE', tiles: ['A', 'P', 'P', 'L', 'E'], emoji: '🍎', gloss: 'แอปเปิล' },
+      { word: 'GREEN', tiles: ['G', 'R', 'E', 'E', 'N'], emoji: '🟩', gloss: 'สีเขียว' },
+      { word: 'TIGER', tiles: ['T', 'I', 'G', 'E', 'R'], emoji: '🐯', gloss: 'เสือ' },
+      { word: 'SHIP', tiles: ['SH', 'I', 'P'], emoji: '🚢', gloss: 'เรือ' },
+      { word: 'CATS', tiles: ['C', 'A', 'T', 'S'], emoji: '🐱🐱', gloss: 'แมวหลายตัว' }
+    ]
+  ];
+
+  // Confusable distractor map
+  const DISTRACTORS = {
+    'A': ['E', 'O', 'U', 'H'],
+    'B': ['D', 'P', 'R', 'E'],
+    'C': ['G', 'O', 'S', 'K'],
+    'D': ['B', 'O', 'P', 'T'],
+    'E': ['F', 'A', 'I', 'L'],
+    'F': ['E', 'P', 'T', 'H'],
+    'G': ['C', 'Q', 'O', 'J'],
+    'H': ['N', 'M', 'A', 'K'],
+    'I': ['L', 'J', 'T', 'E'],
+    'J': ['I', 'L', 'G', 'Y'],
+    'K': ['H', 'X', 'R', 'C'],
+    'L': ['I', 'T', 'J', 'F'],
+    'M': ['W', 'N', 'H', 'V'],
+    'N': ['M', 'H', 'U', 'W'],
+    'O': ['Q', 'C', 'D', 'U'],
+    'P': ['R', 'B', 'F', 'D'],
+    'Q': ['O', 'G', 'C', 'P'],
+    'R': ['P', 'B', 'K', 'N'],
+    'S': ['Z', 'C', 'SH', 'SS'],
+    'T': ['I', 'L', 'F', 'Y'],
+    'U': ['V', 'O', 'N', 'A'],
+    'V': ['U', 'W', 'Y', 'A'],
+    'W': ['M', 'V', 'N', 'U'],
+    'X': ['K', 'Y', 'Z', 'S'],
+    'Y': ['V', 'T', 'J', 'I'],
+    'Z': ['S', 'N', 'X', 'C'],
+    'SH': ['CH', 'TH', 'SS', 'SP']
+  };
+  const FALLBACK_TILES = ['A','B','C','D','E','F','G','H','I','K','L','M','N','O','P','R','S','T','U','SH'];
+
+  // --- CONSTANTS ---
+  const LANE_X = [-1.1, 0, 1.1];
+  const ROAD_MIN_D = 1.35;
+  const ROAD_MAX_D = 15.8;
+  const STRIKE_D = 3.0;
+  const SPAWN_D = 15.8;
+  const WAVE_GAP = 3.2;
+  const HIT_WINDOW = 2.0; // |d - 3| <= 2
+  const MISS_D = 2.6;
+  const WAVE_PERIODS = [1.45, 1.35, 1.25]; // seconds per wave for word 0, 1, 2
+  const GOOD_MSGS = ['เยี่ยมเลย!', 'สุดยอด!', 'เก่งมาก!', 'ตรงเป๊ะ!'];
+
+  // --- DOM REFERENCES ---
+  const glCanvas = document.getElementById('glCanvas');
+  const fxCanvas = document.getElementById('fxCanvas');
+  const fxCtx = fxCanvas.getContext('2d');
+  const shakeWrap = document.getElementById('shakeWrap');
+
+  const elHelp = document.getElementById('help');
+  const elProg = document.getElementById('prog');
+  const elScore = document.getElementById('score');
+  const elCard = document.getElementById('card');
+  const elEmoji = document.getElementById('emoji');
+  const elSpk = document.getElementById('spk');
+  const elSlots = document.getElementById('slots');
+  const elGloss = document.getElementById('gloss');
+  const elCombo = document.getElementById('combo');
+  const elFloatMsg = document.getElementById('floatMsg');
+  const elStart = document.getElementById('start');
+  const elEnd = document.getElementById('end');
+  const elEndWords = document.getElementById('endWords');
+  const elEndStars = document.getElementById('endStars');
+  const elEndScore = document.getElementById('endScore');
+  const elReplayBtn = document.getElementById('replayBtn');
+  const elHowto = document.getElementById('howto');
+  const elBtnStartHowto = document.getElementById('btnStartHowto');
+  const elBtnGotIt = document.getElementById('btnGotIt');
+
+  // --- STATE MACHINE ---
+  let gameState = 'HOWTO'; // 'HOWTO' | 'READY' | 'PLAYING' | 'WORD_CLEAR' | 'END' | 'PAUSED'
+  let pausedFrom = 'HOWTO';
+  let ignoreInputT = 0; // block taps for 0.3s after closing modal
+
+  // --- GAME VARIABLES ---
+  let roundWords = [];
+  let wordIndex = 0;
+  let letterIndex = 0;
+  let score = 0;
+  let combo = 0;
+  let bestStreak = 0;
+  let wordsSpelled = 0;
+  let travel = 0;
+  let spawnAcc = 0;
+  let wordClearT = 0;
+
+  // Single Answer Lock
+  let isProcessingHit = false;
+  let hitLockT = 0;
+
+  // Visual FX state
+  let floatMsgT = 0;
+  let shakeT = 0;
+  let shakeAmp = 0;
+  let laneFlashT = [0, 0, 0];
+  let particles = [];
+
+  // Screen & Camera geometry
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let camF = 1;
+
+  // --- AUDIO (Web Audio API - Synth Only) ---
+  let audioCtx = null;
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playToneSlide(fStart, fEnd, dur, vol, type) {
+    try {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(fStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function sfxTap() { playToneSlide(200, 150, 0.06, 0.08, 'sine'); }
+  function sfxHit(cmb) {
+    const mult = Math.min(1.5, 1 + 0.07 * Math.max(0, cmb - 1));
+    playToneSlide(880 * mult, 880 * mult, 0.14, 0.18, 'sine');
+    if (cmb >= 2) {
+      playToneSlide(800, 1300, 0.16, 0.09, 'sine');
+    }
+  }
+  function sfxMiss() { playToneSlide(260, 140, 0.18, 0.10, 'sine'); }
+  function sfxWordClear() { playToneSlide(500, 800, 0.28, 0.16, 'sine'); }
+
+  // Web Speech API Bonus (safe fallback)
+  function speakEnglish(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.85;
+      u.pitch = 1.05;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  // --- THREE.JS SETUP (Global r128) ---
+  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 60);
+
+  function updateLayout() {
+    W = Math.max(1, window.innerWidth);
+    H = Math.max(1, window.innerHeight);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(W, H, false);
+
+    // 2D FX Canvas resize
+    fxCanvas.width = Math.round(W * dpr);
+    fxCanvas.height = Math.round(H * dpr);
+    fxCanvas.style.width = W + 'px';
+    fxCanvas.style.height = H + 'px';
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Camera formula
+    const U = Math.min(W, 0.8 * H);
+    camF = 0.6 * U * 3 / 2.2;
+    const fov = 2 * Math.atan((H / 2) / camF) * 180 / Math.PI;
+    camera.fov = fov;
+    camera.aspect = W / H;
+    camera.position.set(0, 0.22 * H * 3 / camF, 0);
+    camera.near = 0.1;
+    camera.far = 60;
+    camera.updateProjectionMatrix();
+  }
+  updateLayout();
+  window.addEventListener('resize', updateLayout);
+
+  function laneSX(l) {
+    return W / 2 + LANE_X[l] * camF / 3;
+  }
+
+  // --- 3D ROAD & ENVIRONMENT (renderOrder: road=0, lines/strikebar=1, cards=2) ---
+  const roadLen = ROAD_MAX_D - ROAD_MIN_D;
+  const roadCenterZ = -(ROAD_MIN_D + ROAD_MAX_D) / 2;
+
+  // Road Surface
+  const roadGeo = new THREE.PlaneGeometry(3.44, roadLen);
+  const roadMat = new THREE.MeshBasicMaterial({
+    color: 0xe4d8ff,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false
+  });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.rotation.x = -Math.PI / 2;
+  roadMesh.position.set(0, 0, roadCenterZ);
+  roadMesh.renderOrder = 0;
+  scene.add(roadMesh);
+
+  // Side Borders (white 0.045 at x = ±1.72)
+  const borderGeo = new THREE.PlaneGeometry(0.045, roadLen);
+  const borderMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false
+  });
+  [-1.72, 1.72].forEach(x => {
+    const m = new THREE.Mesh(borderGeo, borderMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.005, roadCenterZ);
+    m.renderOrder = 1;
+    scene.add(m);
+  });
+
+  // Lane Dividers (white thin 0.025 at x = ±0.55)
+  const divGeo = new THREE.PlaneGeometry(0.025, roadLen);
+  const divMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false
+  });
+  [-0.55, 0.55].forEach(x => {
+    const m = new THREE.Mesh(divGeo, divMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.005, roadCenterZ);
+    m.renderOrder = 1;
+    scene.add(m);
+  });
+
+  // Cross Lines (9 scrolling white lines)
+  const crossLines = [];
+  const crossGeo = new THREE.PlaneGeometry(3.4, 0.035);
+  for (let i = 0; i < 9; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false
+    });
+    const m = new THREE.Mesh(crossGeo, mat);
+    m.rotation.x = -Math.PI / 2;
+    const d = ROAD_MIN_D + (i / 9) * roadLen;
+    m.position.set(0, 0.006, -d);
+    m.renderOrder = 1;
+    scene.add(m);
+    crossLines.push({ mesh: m, mat: mat, d: d });
+  }
+
+  // Warp Lines (22 thin white speed lines)
+  const warpLines = [];
+  const warpGeo = new THREE.PlaneGeometry(0.02, 0.9);
+  for (let i = 0; i < 22; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false
+    });
+    const m = new THREE.Mesh(warpGeo, mat);
+    m.rotation.x = -Math.PI / 2;
+    const side = (i % 2 === 0) ? -1 : 1;
+    const x = side * (1.85 + Math.random() * 2.2);
+    const y = Math.random() * 1.6;
+    const d = ROAD_MIN_D + Math.random() * roadLen;
+    m.position.set(x, y, -d);
+    m.renderOrder = 1;
+    scene.add(m);
+    warpLines.push({ mesh: m, mat: mat, x: x, y: y, d: d });
+  }
+
+  // Strike-Bar (gold #ffd23f + glow #ffe27a)
+  const strikeGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.48, 0.35),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe27a,
+      transparent: true,
+      opacity: 0.15,
+      depthWrite: false
+    })
+  );
+  strikeGlow.rotation.x = -Math.PI / 2;
+  strikeGlow.position.set(0, 0.008, -STRIKE_D);
+  strikeGlow.renderOrder = 1;
+  scene.add(strikeGlow);
+
+  const strikeBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.48, 0.07),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd23f,
+      transparent: true,
+      opacity: 0.98,
+      depthWrite: false
+    })
+  );
+  strikeBar.rotation.x = -Math.PI / 2;
+  strikeBar.position.set(0, 0.01, -STRIKE_D);
+  strikeBar.renderOrder = 1;
+  scene.add(strikeBar);
+
+  // Lane Tap Pads under strike-bar
+  const lanePads = [];
+  const padGeo = new THREE.PlaneGeometry(1.04, 0.55);
+  for (let l = 0; l < 3; l++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xbcdcff,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false
+    });
+    const m = new THREE.Mesh(padGeo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(LANE_X[l], 0.007, -(STRIKE_D - 0.32));
+    m.renderOrder = 1;
+    scene.add(m);
+    lanePads.push({ mesh: m, mat: mat });
+  }
+
+  // --- CANVAS TEXTURE GENERATOR FOR LETTER CARDS ---
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  const cardTexCache = {};
+  function getCardTexture(text) {
+    if (cardTexCache[text]) return cardTexCache[text];
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+
+    // Card background #8f7ff0 with white 10px border, rounded corners ~42%
+    drawRoundedRectPath(ctx, 8, 8, 112, 112, 26);
+    ctx.fillStyle = '#8f7ff0';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Letter text (white, Mali 700, shrink from 78px by 4px until width <= 92px)
+    let fontSize = 78;
+    ctx.font = '700 ' + fontSize + 'px Mali, sans-serif';
+    while (fontSize > 28 && ctx.measureText(text).width > 92) {
+      fontSize -= 4;
+      ctx.font = '700 ' + fontSize + 'px Mali, sans-serif';
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 68);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    cardTexCache[text] = tex;
+    return tex;
+  }
+
+  function rebuildTextureCache() {
+    for (const k in cardTexCache) {
+      cardTexCache[k].dispose();
+      delete cardTexCache[k];
+    }
+  }
+
+  // --- WAVES & LETTER CARDS ---
+  let waves = []; // each wave: { d, prevD, correctLane, resolved, fadeT, cards: [{mesh, mat, text, scored}] }
+  const cardGeo = new THREE.PlaneGeometry(0.66, 0.66);
+
+  function clearWaves() {
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i];
+      for (let j = 0; j < w.cards.length; j++) {
+        scene.remove(w.cards[j].mesh);
+        w.cards[j].mat.dispose();
+      }
+    }
+    waves = [];
+  }
+
+  function pickDistractors(targetTile) {
+    const pool = (DISTRACTORS[targetTile] || []).slice();
+    const res = [];
+    while (res.length < 2 && pool.length > 0) {
+      const idx = Math.floor(Math.random() * pool.length);
+      const pick = pool.splice(idx, 1)[0];
+      if (pick !== targetTile && res.indexOf(pick) === -1) res.push(pick);
+    }
+    let guard = 0;
+    while (res.length < 2 && guard < 40) {
+      guard++;
+      const pick = FALLBACK_TILES[Math.floor(Math.random() * FALLBACK_TILES.length)];
+      if (pick !== targetTile && res.indexOf(pick) === -1) res.push(pick);
+    }
+    return res;
+  }
+
+  function getCurrentTargetTile() {
+    const wIdx = Math.max(0, Math.min(wordIndex, roundWords.length - 1));
+    const wordObj = roundWords[wIdx];
+    if (!wordObj) return 'A';
+    const lIdx = Math.max(0, Math.min(letterIndex, wordObj.tiles.length - 1));
+    return wordObj.tiles[lIdx];
+  }
+
+  function spawnWave(initialD) {
+    const target = getCurrentTargetTile();
+    const dists = pickDistractors(target);
+    const correctLane = Math.floor(Math.random() * 3);
+    const tiles = ['', '', ''];
+    tiles[correctLane] = target;
+    let dPtr = 0;
+    for (let l = 0; l < 3; l++) {
+      if (l !== correctLane) {
+        tiles[l] = dists[dPtr++];
+      }
+    }
+
+    const d = (typeof initialD === 'number') ? initialD : SPAWN_D;
+    const cards = [];
+    for (let l = 0; l < 3; l++) {
+      const tex = getCardTexture(tiles[l]);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(cardGeo, mat);
+      mesh.position.set(LANE_X[l], 0.33, -d);
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      cards.push({ mesh: mesh, mat: mat, text: tiles[l], scored: false });
+    }
+
+    waves.push({
+      d: d,
+      prevD: d,
+      correctLane: correctLane,
+      resolved: false,
+      fadeT: 0,
+      cards: cards
+    });
+  }
+
+  function retargetActiveWaves() {
+    const target = getCurrentTargetTile();
+    const dists = pickDistractors(target);
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i];
+      if (w.resolved) continue;
+      let dPtr = 0;
+      for (let l = 0; l < 3; l++) {
+        const newText = (l === w.correctLane) ? target : dists[dPtr++];
+        w.cards[l].text = newText;
+        w.cards[l].mat.map = getCardTexture(newText);
+        w.cards[l].mat.needsUpdate = true;
+      }
+    }
+  }
+
+  // --- UI RENDER HELPERS ---
+  function renderHUD() {
+    const total = Math.max(1, roundWords.length);
+    const shownWord = Math.min(wordIndex + 1, total);
+    elProg.textContent = '🔤 ' + shownWord + '/' + total;
+    elScore.textContent = '⭐ ' + score;
+
+    if (combo >= 2 && (gameState === 'PLAYING' || gameState === 'WORD_CLEAR')) {
+      elCombo.textContent = '🔥 x' + combo;
+      elCombo.style.display = 'block';
+    } else {
+      elCombo.style.display = 'none';
+    }
+  }
+
+  function renderWordCard() {
+    const wIdx = Math.max(0, Math.min(wordIndex, roundWords.length - 1));
+    const wordObj = roundWords[wIdx];
+    if (!wordObj) return;
+    elEmoji.textContent = wordObj.emoji;
+    elGloss.textContent = wordObj.gloss;
+
+    elSlots.innerHTML = '';
+    for (let i = 0; i < wordObj.tiles.length; i++) {
+      const box = document.createElement('div');
+      box.className = 'slot-box';
+      if (i < letterIndex) {
+        box.classList.add('filled');
+        box.textContent = wordObj.tiles[i];
+      } else if (i === letterIndex) {
+        box.classList.add('next');
+        box.textContent = '';
+      } else {
+        box.textContent = '';
+      }
+      elSlots.appendChild(box);
+    }
+  }
+
+  function showFloatMsg(text, kind) {
+    elFloatMsg.textContent = text;
+    elFloatMsg.className = kind; // 'good' | 'miss'
+    elFloatMsg.style.display = 'block';
+    elFloatMsg.style.opacity = '1';
+    floatMsgT = 0.9;
+  }
+
+  function triggerShake(amp, dur) {
+    shakeAmp = Math.min(4, amp);
+    shakeT = dur;
+  }
+
+  // --- 2D CONFETTI & SPARKLES ---
+  const CONFETTI_COLORS = ['#ffd23f', '#ff6fae', '#8fd3ff', '#bdf0c0', '#c7b8ff', '#ffffff'];
+  function spawnBurst(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 90 + Math.random() * 240;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 80,
+        size: 5 + Math.random() * 7,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.45,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 8,
+        star: Math.random() > 0.45
+      });
+    }
+  }
+
+  function drawStar(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // --- GAME FLOW ---
+  function pickRoundWords() {
+    const out = [];
+    for (let lvl = 0; lvl < WORD_LEVELS.length; lvl++) {
+      const arr = WORD_LEVELS[lvl];
+      const pick = arr[Math.floor(Math.random() * arr.length)];
+      out.push(pick);
+    }
+    return out;
+  }
+
+  function loadCurrentWord() {
+    clearWaves();
+    letterIndex = 0;
+    isProcessingHit = false;
+    hitLockT = 0;
+    spawnAcc = 0;
+    renderWordCard();
+    renderHUD();
+
+    // Pre-place first 2 waves at d=6.2 and d=9.4
+    spawnWave(6.2);
+    spawnWave(9.4);
+
+    // Speak word once as bonus
+    const wordObj = roundWords[Math.max(0, Math.min(wordIndex, roundWords.length - 1))];
+    if (wordObj) speakEnglish(wordObj.word);
+  }
+
+  function newGame() {
+    ensureAudio();
+    roundWords = pickRoundWords();
+    wordIndex = 0;
+    letterIndex = 0;
+    score = 0;
+    combo = 0;
+    bestStreak = 0;
+    wordsSpelled = 0;
+    travel = 0;
+    spawnAcc = 0;
+    wordClearT = 0;
+    isProcessingHit = false;
+    hitLockT = 0;
+    floatMsgT = 0;
+    particles = [];
+    laneFlashT = [0, 0, 0];
+
+    elStart.style.display = 'none';
+    elEnd.style.display = 'none';
+    elFloatMsg.style.display = 'none';
+
+    elProg.style.display = 'flex';
+    elScore.style.display = 'flex';
+    elCard.style.display = 'block';
+
+    gameState = 'PLAYING';
+    loadCurrentWord();
+  }
+
+  function finishGame() {
+    gameState = 'END';
+    clearWaves();
+    elCombo.style.display = 'none';
+    elEndWords.textContent = 'สะกดได้ ' + wordsSpelled + '/3 คำ';
+    elEndScore.textContent = 'คะแนน ' + score;
+
+    let stars = 1;
+    if (wordsSpelled >= 3 && bestStreak >= 6) stars = 3;
+    else if (wordsSpelled >= 2) stars = 2;
+    else stars = 1;
+    elEndStars.textContent = '⭐'.repeat(stars);
+    elEnd.style.display = 'flex';
+    spawnBurst(W / 2, H * 0.35, 36);
+  }
+
+  // --- HANDLE LANE INPUT (Single Answer Lock + Aim Assist) ---
+  function handleLaneTap(laneIdx) {
+    ensureAudio();
+    if (ignoreInputT > 0) return;
+
+    if (gameState === 'READY') {
+      newGame();
+      return;
+    }
+    if (gameState !== 'PLAYING') return;
+
+    laneFlashT[laneIdx] = 0.3;
+    sfxTap();
+
+    if (isProcessingHit) return;
+
+    // Aim-assist: find closest unresolved wave inside HIT_WINDOW (|d - 3| <= 2)
+    let bestWave = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i];
+      if (w.resolved) continue;
+      const dist = Math.abs(w.d - STRIKE_D);
+      if (dist <= HIT_WINDOW && dist < bestDist) {
+        bestDist = dist;
+        bestWave = w;
+      }
+    }
+
+    if (!bestWave) {
+      // Tapped when no wave in window: gentle feedback, do not consume any wave
+      combo = 0;
+      sfxMiss();
+      showFloatMsg('รออีกนิด~', 'miss');
+      renderHUD();
+      return;
+    }
+
+    const card = bestWave.cards[laneIdx];
+    if (!card || card.scored) return;
+
+    if (laneIdx === bestWave.correctLane) {
+      // CORRECT HIT -> Single Answer Lock FIRST
+      isProcessingHit = true;
+      card.scored = true;
+      hitLockT = 0.09;
+
+      bestWave.resolved = true;
+      bestWave.fadeT = 0;
+
+      combo++;
+      if (combo > bestStreak) bestStreak = combo;
+      const bonus = (combo >= 2) ? (combo - 1) * 20 : 0;
+      score += 100 + bonus;
+
+      const wordObj = roundWords[Math.max(0, Math.min(wordIndex, roundWords.length - 1))];
+      const caughtTile = wordObj ? wordObj.tiles[Math.max(0, Math.min(letterIndex, wordObj.tiles.length - 1))] : '';
+      letterIndex++;
+
+      sfxHit(combo);
+      if (caughtTile) speakEnglish(caughtTile.toLowerCase());
+      spawnBurst(laneSX(laneIdx), H * 0.72, 18);
+      triggerShake(3, 0.14);
+      showFloatMsg(GOOD_MSGS[Math.floor(Math.random() * GOOD_MSGS.length)], 'good');
+
+      renderWordCard();
+      renderHUD();
+
+      // Check word completion (clamped safely)
+      if (wordObj && letterIndex >= wordObj.tiles.length) {
+        wordsSpelled++;
+        sfxWordClear();
+        speakEnglish(wordObj.word);
+        spawnBurst(W / 2, H * 0.45, 32);
+        gameState = 'WORD_CLEAR';
+        wordClearT = 1.15;
+        renderHUD();
+      } else {
+        retargetActiveWaves();
+      }
+    } else {
+      // Wrong lane: do NOT consume wave so child can still tap the right lane!
+      combo = 0;
+      sfxMiss();
+      const target = getCurrentTargetTile();
+      showFloatMsg('เกือบแล้ว! ตัวถัดไป: ' + target, 'miss');
+      renderHUD();
+    }
+  }
+
+  // --- SINGLE POINTERDOWN ON WINDOW ---
+  window.addEventListener('pointerdown', function(e) {
+    if (e.target.closest('button,.interactive')) return;
+    if (ignoreInputT > 0) return;
+
+    if (gameState === 'READY') {
+      ensureAudio();
+      newGame();
+      return;
+    }
+    if (gameState !== 'PLAYING') return;
+
+    const px = e.clientX;
+    let bestLane = 0;
+    let bestDx = Infinity;
+    for (let l = 0; l < 3; l++) {
+      const dx = Math.abs(px - laneSX(l));
+      if (dx < bestDx) {
+        bestDx = dx;
+        bestLane = l;
+      }
+    }
+    handleLaneTap(bestLane);
+  });
+
+  // --- KEYBOARD CONTROLS ---
+  window.addEventListener('keydown', function(e) {
+    if (e.repeat) return;
+    const key = e.key;
+
+    if (gameState === 'READY') {
+      if (key === ' ' || key === 'Enter' || key === '1' || key === '2' || key === '3' ||
+          key === 'j' || key === 'J' || key === 'k' || key === 'K' || key === 'l' || key === 'L') {
+        e.preventDefault();
+        newGame();
+      }
+      return;
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    if (key === '1' || key === 'j' || key === 'J' || key === 'ArrowLeft') {
+      handleLaneTap(0);
+    } else if (key === '2' || key === 'k' || key === 'K' || key === 'ArrowUp' || key === 'ArrowDown') {
+      handleLaneTap(1);
+    } else if (key === '3' || key === 'l' || key === 'L' || key === 'ArrowRight') {
+      handleLaneTap(2);
+    } else if (key === ' ') {
+      e.preventDefault();
+      const w = roundWords[Math.max(0, Math.min(wordIndex, roundWords.length - 1))];
+      if (w) speakEnglish(w.word);
+    }
+  });
+
+  // --- BUTTON HANDLERS ---
+  elSpk.addEventListener('click', function(e) {
+    e.stopPropagation();
+    ensureAudio();
+    if (gameState !== 'PLAYING' && gameState !== 'WORD_CLEAR') return;
+    const w = roundWords[Math.max(0, Math.min(wordIndex, roundWords.length - 1))];
+    if (w) speakEnglish(w.word);
+  });
+
+  elStart.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (ignoreInputT > 0) return;
+    if (gameState === 'READY') newGame();
+  });
+
+  elReplayBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    newGame();
+  });
+
+  elBtnStartHowto.addEventListener('click', function(e) {
+    e.stopPropagation();
+    ensureAudio();
+    elHowto.style.display = 'none';
+    elStart.style.display = 'block';
+    gameState = 'READY';
+    ignoreInputT = 0.3;
+  });
+
+  elHelp.addEventListener('click', function(e) {
+    e.stopPropagation();
+    ensureAudio();
+    if (gameState === 'HOWTO' || gameState === 'PAUSED') return;
+    pausedFrom = gameState;
+    gameState = 'PAUSED';
+    elBtnStartHowto.style.display = 'none';
+    elBtnGotIt.style.display = 'block';
+    elHowto.style.display = 'flex';
+  });
+
+  elBtnGotIt.addEventListener('click', function(e) {
+    e.stopPropagation();
+    elHowto.style.display = 'none';
+    gameState = pausedFrom;
+    ignoreInputT = 0.3;
+  });
+
+  // --- MAIN ANIMATION LOOP ---
+  let lastT = null;
+  function animate(t) {
+    requestAnimationFrame(animate);
+    try {
+      if (lastT === null) lastT = t;
+      const dt = Math.max(0, Math.min(0.05, (t - lastT) / 1000));
+      lastT = t;
+
+      if (ignoreInputT > 0) ignoreInputT = Math.max(0, ignoreInputT - dt);
+
+      // Update lane pad flashes
+      for (let l = 0; l < 3; l++) {
+        if (laneFlashT[l] > 0) {
+          laneFlashT[l] = Math.max(0, laneFlashT[l] - dt);
+          const ratio = laneFlashT[l] / 0.3;
+          lanePads[l].mat.color.setHex(0xffe27a);
+          lanePads[l].mat.opacity = 0.35 + 0.55 * ratio;
+        } else {
+          lanePads[l].mat.color.setHex(0xbcdcff);
+          lanePads[l].mat.opacity = 0.35;
+        }
+      }
+
+      // Soft screen shake
+      if (shakeT > 0) {
+        shakeT = Math.max(0, shakeT - dt);
+        const s = shakeAmp * (shakeT / 0.14);
+        const ox = (Math.random() - 0.5) * 2 * s;
+        const oy = (Math.random() - 0.5) * 2 * s;
+        shakeWrap.style.transform = 'translate(' + ox.toFixed(1) + 'px,' + oy.toFixed(1) + 'px)';
+      } else {
+        shakeWrap.style.transform = 'none';
+      }
+
+      // Floating feedback fade
+      if (floatMsgT > 0) {
+        floatMsgT = Math.max(0, floatMsgT - dt);
+        elFloatMsg.style.opacity = Math.min(1, floatMsgT / 0.35).toFixed(2);
+        if (floatMsgT <= 0) elFloatMsg.style.display = 'none';
+      }
+
+      // Speed calculation
+      const wIdxClamped = Math.max(0, Math.min(wordIndex, WAVE_PERIODS.length - 1));
+      const speed = WAVE_GAP / WAVE_PERIODS[wIdxClamped];
+
+      if (gameState === 'PLAYING') {
+        // Release single answer lock
+        if (isProcessingHit) {
+          hitLockT -= dt;
+          if (hitLockT <= 0) {
+            isProcessingHit = false;
+            hitLockT = 0;
+          }
+        }
+
+        // Scroll cross lines
+        for (let i = 0; i < crossLines.length; i++) {
+          const cl = crossLines[i];
+          cl.d -= speed * dt;
+          if (cl.d < ROAD_MIN_D) cl.d += roadLen;
+          cl.mesh.position.z = -cl.d;
+          const norm = (cl.d - ROAD_MIN_D) / roadLen;
+          cl.mat.opacity = 0.15 + 0.7 * (1 - norm);
+        }
+
+        // Scroll warp lines (1.7x speed)
+        for (let i = 0; i < warpLines.length; i++) {
+          const wl = warpLines[i];
+          wl.d -= speed * 1.7 * dt;
+          if (wl.d < ROAD_MIN_D) wl.d += roadLen;
+          wl.mesh.position.z = -wl.d;
+          const norm = (wl.d - ROAD_MIN_D) / roadLen;
+          wl.mat.opacity = 0.08 + 0.45 * (1 - norm);
+        }
+
+        // Spawn waves (keep max 2 active unresolved in view)
+        spawnAcc += dt;
+        const activeUnresolved = waves.filter(w => !w.resolved).length;
+        if (activeUnresolved < 2) {
+          let maxD = 0;
+          for (let i = 0; i < waves.length; i++) {
+            if (!waves[i].resolved && waves[i].d > maxD) maxD = waves[i].d;
+          }
+          if (maxD === 0 || (SPAWN_D - maxD) >= WAVE_GAP) {
+            spawnWave(SPAWN_D);
+            spawnAcc = 0;
+          }
+        }
+
+        // Update waves (edge-triggered miss check)
+        for (let i = waves.length - 1; i >= 0; i--) {
+          const w = waves[i];
+          if (w.resolved) {
+            w.fadeT += dt;
+            const op = Math.max(0, 1 - w.fadeT / 0.36);
+            for (let l = 0; l < 3; l++) {
+              w.cards[l].mat.opacity = op;
+            }
+            if (w.fadeT >= 0.36) {
+              for (let l = 0; l < 3; l++) {
+                scene.remove(w.cards[l].mesh);
+                w.cards[l].mat.dispose();
+              }
+              waves.splice(i, 1);
+            }
+          } else {
+            w.prevD = w.d;
+            w.d -= speed * dt;
+            for (let l = 0; l < 3; l++) {
+              w.cards[l].mesh.position.z = -w.d;
+            }
+
+            // Edge-trigger miss check: crossed d = 2.6
+            if (w.prevD >= MISS_D && w.d < MISS_D) {
+              w.resolved = true;
+              w.fadeT = 0;
+              combo = 0;
+              sfxMiss();
+              const target = getCurrentTargetTile();
+              showFloatMsg('ลองอีกที~ ตัวถัดไป: ' + target, 'miss');
+              renderHUD();
+            }
+          }
+        }
+      } else if (gameState === 'WORD_CLEAR') {
+        wordClearT -= dt;
+        // Fade remaining waves softly
+        for (let i = waves.length - 1; i >= 0; i--) {
+          const w = waves[i];
+          w.fadeT += dt;
+          const op = Math.max(0, 1 - w.fadeT / 0.36);
+          for (let l = 0; l < 3; l++) {
+            w.cards[l].mat.opacity = op;
+          }
+          if (w.fadeT >= 0.36) {
+            for (let l = 0; l < 3; l++) {
+              scene.remove(w.cards[l].mesh);
+              w.cards[l].mat.dispose();
+            }
+            waves.splice(i, 1);
+          }
+        }
+        if (wordClearT <= 0) {
+          wordIndex++;
+          if (wordIndex >= roundWords.length) {
+            finishGame();
+          } else {
+            gameState = 'PLAYING';
+            loadCurrentWord();
+          }
+        }
+      }
+
+      // Render 3D scene
+      renderer.render(scene, camera);
+
+      // Update & draw 2D FX confetti/sparkles
+      fxCtx.clearRect(0, 0, W, H);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        const alpha = 1 - p.life / p.maxLife;
+        fxCtx.save();
+        fxCtx.globalAlpha = alpha;
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate(p.rot);
+        fxCtx.fillStyle = p.color;
+        if (p.star) {
+          drawStar(fxCtx, 0, 0, p.size);
+        } else {
+          fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+        }
+        fxCtx.restore();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // Load Google Font before first CanvasTexture draw, with 1500ms timeout fallback
+  async function init() {
+    try {
+      await Promise.race([
+        document.fonts.load('700 64px Mali', 'ABSH'),
+        new Promise(res => setTimeout(res, 1500))
+      ]);
+      rebuildTextureCache();
+    } catch (e) {}
+    requestAnimationFrame(animate);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
