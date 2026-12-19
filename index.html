@@ -365,7 +365,7 @@
           });
         });
         filtersEl.textContent = '';
-        if (list.length < 2) return;
+        if (list.length < 2 || games.length < 2) return;
         ['all'].concat(list).forEach(function (t) {
           var b = el('button', 'filter', t === 'all' ? 'ทั้งหมด' : t);
           b.type = 'button';
