@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>เล่นเกม · ห้องเกมแสนสนุก</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FFF7E8;
+      --ink: #3B2F2A;
+      --ink-soft: #7A6A5C;
+      --bar-h: 46px;
+      color-scheme: light;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Mali', 'IBM Plex Sans Thai', system-ui, sans-serif;
+    }
+
+    .shell {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: max(10px, env(safe-area-inset-left, 0px));
+      padding-right: max(10px, env(safe-area-inset-right, 0px));
+      background: var(--paper);
+      border-bottom: 3px solid var(--ink);
+    }
+
+    .bar a, .bar button {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 34px;
+      padding: 0 12px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .bar a:focus-visible, .bar button:focus-visible {
+      outline: 3px solid #8C6CF2;
+      outline-offset: 2px;
+    }
+
+    .title {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+    }
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #EAFAFF;
+    }
+
+    .missing {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      color: var(--ink-soft);
+      font-weight: 600;
+      line-height: 1.6;
+    }
+
+    .missing strong {
+      display: block;
+      color: var(--ink);
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+
+    @media (max-width: 420px) {
+      .bar .label { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="bar" aria-label="แถบเกม">
+      <a href="./" id="backLink">← <span class="label">หน้ารวมเกม</span></a>
+      <h1 class="title" id="gameTitle">กำลังโหลด…</h1>
+      <button type="button" id="fsBtn" hidden>⛶ <span class="label">เต็มจอ</span></button>
+    </nav>
+    <div class="stage" id="stage"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var params = new URLSearchParams(location.search);
+      var slug = params.get('g') || '';
+      params.delete('g');
+      var stage = document.getElementById('stage');
+      var titleEl = document.getElementById('gameTitle');
+      var fsBtn = document.getElementById('fsBtn');
+
+      function showMissing(head, text) {
+        titleEl.textContent = head;
+        var box = document.createElement('div');
+        box.className = 'missing';
+        var inner = document.createElement('div');
+        var strong = document.createElement('strong');
+        strong.textContent = head;
+        inner.appendChild(strong);
+        inner.appendChild(document.createTextNode(text));
+        box.appendChild(inner);
+        stage.appendChild(box);
+      }
+
+      function openGame(game) {
+        document.title = game.title + ' · ห้องเกมแสนสนุก';
+        titleEl.textContent = (game.emoji ? game.emoji + ' ' : '') + game.title;
+
+        var frame = document.createElement('iframe');
+        var extra = params.toString();
+        frame.src = game.path + (extra ? '?' + extra : '');
+        frame.title = game.title;
+        frame.setAttribute('allow', 'fullscreen; autoplay');
+        frame.setAttribute('allowfullscreen', '');
+        // Keyboard play on PC: hand focus to the game once it loads
+        frame.addEventListener('load', function () {
+          try { frame.contentWindow.focus(); } catch (e) {}
+        });
+        stage.appendChild(frame);
+
+        var canFs = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+        if (canFs) {
+          fsBtn.hidden = false;
+          fsBtn.addEventListener('click', function () {
+            var req = frame.requestFullscreen || frame.webkitRequestFullscreen;
+            if (!req) return;
+            try {
+              var p = req.call(frame);
+              if (p && p.catch) p.catch(function () {});
+            } catch (e) {}
+            frame.focus();
+          });
+        }
+      }
+
+      if (!slug) {
+        showMissing('ไม่ได้เลือกเกม', 'กลับไปหน้ารวมเกมแล้วแตะเกมที่อยากเล่น');
+        return;
+      }
+
+      fetch('games.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (data) {
+          var list = Array.isArray(data.games) ? data.games : [];
+          var game = null;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].slug === slug) { game = list[i]; break; }
+          }
+          if (!game) {
+            showMissing('ไม่พบเกมนี้', 'เกมอาจถูกย้ายหรือเปลี่ยนชื่อ กลับไปหน้ารวมเกมเพื่อเลือกใหม่');
+            return;
+          }
+          openGame(game);
+        })
+        .catch(function () {
+          showMissing('โหลดเกมไม่ได้', 'ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้านี้อีกครั้ง');
+        });
+    })();
+  </script>
+</body>
+</html>
